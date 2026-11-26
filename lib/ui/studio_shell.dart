@@ -5,9 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../audio/wav_session.dart';
+import '../controllers/api_controller.dart';
+import '../controllers/connectivity_controller.dart';
+import '../controllers/offline_sync_controller.dart';
 import '../controllers/reminder_controller.dart';
 import '../controllers/studio_controller.dart';
 import 'studio_palette.dart';
+import 'widgets/recording_sheet.dart';
 import 'widgets/studio_card.dart';
 import 'views/pad_view.dart';
 import 'views/sample_view.dart';
@@ -20,10 +24,18 @@ class StudioShell extends StatefulWidget {
     super.key,
     required this.controller,
     required this.reminderController,
+    this.apiController,
+    this.connectivityController,
+    this.syncController,
+    this.onLogout,
   });
 
   final StudioController controller;
   final ReminderController reminderController;
+  final ApiController? apiController;
+  final ConnectivityController? connectivityController;
+  final OfflineSyncController? syncController;
+  final VoidCallback? onLogout;
 
   @override
   State<StudioShell> createState() => _StudioShellState();
@@ -36,9 +48,8 @@ class _StudioShellState extends State<StudioShell> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _exportAudio() async {
@@ -79,6 +90,17 @@ class _StudioShellState extends State<StudioShell> {
         _controller.setExporting(false);
       }
     }
+  }
+
+  Future<void> _showRecordingSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: StudioPalette.surface,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (_) => const RecordingSheet(),
+    );
   }
 
   Future<void> _showImportAudio() async {
@@ -194,6 +216,9 @@ class _StudioShellState extends State<StudioShell> {
       _StudioTab.more => SettingsView(
         controller: _controller,
         reminderController: widget.reminderController,
+        apiController: widget.apiController,
+        connectivityController: widget.connectivityController,
+        syncController: widget.syncController,
       ),
     };
   }
@@ -250,6 +275,15 @@ class _StudioShellState extends State<StudioShell> {
             ),
           ],
         ),
+        if (widget.onLogout != null) ...[
+          const SizedBox(width: 8),
+          IconButton(
+            icon: const Icon(Icons.logout_rounded),
+            tooltip: 'Cerrar sesión',
+            color: StudioPalette.textMuted,
+            onPressed: widget.onLogout,
+          ),
+        ],
       ],
     );
   }
@@ -451,6 +485,13 @@ class _StudioShellState extends State<StudioShell> {
             visualDensity: VisualDensity.compact,
             onPressed: _showImportAudio,
             icon: const Icon(Icons.file_download_outlined),
+          ),
+          IconButton(
+            key: const Key('record-tool'),
+            tooltip: 'Grabar muestra',
+            visualDensity: VisualDensity.compact,
+            onPressed: _showRecordingSheet,
+            icon: const Icon(Icons.mic_none_rounded),
           ),
           IconButton(
             key: const Key('live-mode-tool'),

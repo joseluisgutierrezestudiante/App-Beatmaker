@@ -1,19 +1,30 @@
 import 'package:flutter/material.dart';
 
+import '../../controllers/api_controller.dart';
+import '../../controllers/connectivity_controller.dart';
+import '../../controllers/offline_sync_controller.dart';
 import '../../controllers/reminder_controller.dart';
 import '../../controllers/studio_controller.dart';
 import '../studio_palette.dart';
 import '../widgets/studio_card.dart';
+import 'api_status_card.dart';
+import 'connectivity_card.dart';
 
 class SettingsView extends StatelessWidget {
   const SettingsView({
     super.key,
     required this.controller,
     required this.reminderController,
+    this.apiController,
+    this.connectivityController,
+    this.syncController,
   });
 
   final StudioController controller;
   final ReminderController reminderController;
+  final ApiController? apiController;
+  final ConnectivityController? connectivityController;
+  final OfflineSyncController? syncController;
 
   Future<void> _toggleReminder(BuildContext context, bool enabled) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -113,6 +124,17 @@ class SettingsView extends StatelessWidget {
                 ],
               ),
             ),
+            if (apiController != null) ...[
+              const SizedBox(height: 12),
+              ApiStatusCard(controller: apiController!),
+            ],
+            if (connectivityController != null && syncController != null) ...[
+              const SizedBox(height: 12),
+              ConnectivityCard(
+                connectivity: connectivityController!,
+                sync: syncController!,
+              ),
+            ],
             const SizedBox(height: 12),
             StudioCard(
               child: Row(
