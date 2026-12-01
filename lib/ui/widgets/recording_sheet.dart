@@ -174,6 +174,15 @@ class _RecordingSheetState extends State<RecordingSheet> {
                       color: StudioPalette.textMuted,
                     ),
                   ),
+                  if (!_controller.isAvailable) ...[
+                    const SizedBox(height: 12),
+                    const _MessageBanner(
+                      message:
+                          'La grabación y el almacenamiento de muestras '
+                          'están disponibles en la app, no en el navegador.',
+                      isError: true,
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   if (recording)
                     _RecordingIndicator(
@@ -182,7 +191,7 @@ class _RecordingSheetState extends State<RecordingSheet> {
                   const SizedBox(height: 14),
                   ElevatedButton.icon(
                     key: Key(recording ? 'record-stop' : 'record-start'),
-                    onPressed: saving
+                    onPressed: saving || !_controller.isAvailable
                         ? null
                         : () {
                             if (recording) {
@@ -208,7 +217,9 @@ class _RecordingSheetState extends State<RecordingSheet> {
                           ? 'Guardando...'
                           : recording
                           ? 'Detener y guardar'
-                          : 'Iniciar grabación',
+                          : _controller.isAvailable
+                          ? 'Iniciar grabación'
+                          : 'No disponible en navegador',
                     ),
                   ),
                   if (_controller.message != null) ...[

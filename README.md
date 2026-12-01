@@ -84,6 +84,11 @@ main.dart
 
 `AuthGate` envuelve el estudio con una clave basada en la sesión. Al cerrar sesión o expirar el token, el estudio se desmonta y se liberan recursos (audio, secuenciador, notificaciones).
 
+Materiales de presentación:
+
+- [Diagrama del proyecto](docs/diagrama-proyecto.md)
+- [Guion de exposición](EXPOSICION.md)
+
 ### Estructura del proyecto
 
 ```text
@@ -141,15 +146,26 @@ El servidor escucha en `http://localhost:8080`:
 
 - `GET /` y `GET /health`: estado del servicio.
 - `POST /login`: login de práctica.
+- `GET /me`: datos del usuario autenticado.
 
-El login de desarrollo acepta cualquier correo con `@` y cualquier contraseña no vacía. Ejemplo:
+Credenciales de demostración configuradas en `backend/data/users.json`:
 
 ```text
-Correo: estudiante@correo.com
-Contraseña: 1234
+Correo: demo@correo.com
+Contraseña: 123456
 ```
 
-> El backend es solo de práctica: no tiene base de datos de usuarios y usa una clave de desarrollo hardcodeada. No debe usarse tal cual en producción.
+Credenciales configurables en ejecución:
+
+```powershell
+$env:PORT='8080'
+$env:JWT_SECRET='una-clave-larga-y-secreta'
+$env:JWT_TTL_HOURS='12'
+$env:USERS_FILE='C:\ruta\a\users.json'
+dart run bin/server.dart
+```
+
+> `backend/data/users.json` es un archivo de demostración. La contraseña se verifica mediante hash SHA-256 con sal. Para uso real se requiere cifrado de contraseñas robusto, base de datos y HTTPS.
 
 ### 3. Ejecutar la app
 

@@ -47,8 +47,16 @@ class RecordingController extends ChangeNotifier {
   bool get isRecording => _status == RecordingStatus.recording;
   bool get isSaving => _status == RecordingStatus.saving;
   String? get playingPath => _playingPath;
+  bool get isAvailable => !kIsWeb;
 
   Future<void> load() async {
+    if (!isAvailable) {
+      _samples = const [];
+      _loading = false;
+      _notify();
+      return;
+    }
+
     _loading = true;
     _notify();
     await _refreshSamples();
@@ -57,6 +65,13 @@ class RecordingController extends ChangeNotifier {
   }
 
   Future<bool> startRecording() async {
+    if (!isAvailable) {
+      _setMessage(
+        'La grabación de muestras no está disponible en el navegador.',
+        isError: true,
+      );
+      return false;
+    }
     if (_status != RecordingStatus.idle) return false;
 
     _setMessage(null);

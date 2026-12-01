@@ -1,0 +1,13 @@
+﻿{
+  "users": [
+    {
+      "email": "demo@correo.com",
+      "name": "demo",
+      "role": "producer",
+      "roles": ["producer"],
+      "permissions": ["studio.play", "studio.export", "studio.record"],
+      "salt": "monolito-dev-salt",
+      "passwordHash": "086edec25c69ebeee70a6909910f102f2af7730bf21ce252310a774c188979bf"
+    }
+  ]
+}
