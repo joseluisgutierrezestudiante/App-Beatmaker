@@ -115,20 +115,26 @@ El análisis debe finalizar sin advertencias ni errores. Las pruebas cubren aute
 
 ## 8. Posibles preguntas
 
-**¿Por qué no usó Provider o Riverpod?**  
+**¿Por qué no usó Provider o Riverpod?**
+
 El proyecto utiliza `ChangeNotifier` y `AnimatedBuilder`, que permiten gestionar el estado sin agregar una dependencia externa.
 
-**¿El modo local usa autenticacion real?**  
+**¿El modo local usa autenticacion real?**
+
 No. Es una opción de demostración disponible solo en debug. El login normal usa el backend y requiere un JWT válido.
 
-**¿Los permisos del usuario se validan en Flutter?**  
+**¿Los permisos del usuario se validan en Flutter?**
+
 El frontend usa los permisos para controlar la interfaz. La autorización real debe completarse en el backend.
 
-**¿Qué ocurre sin Internet?**  
+**¿Qué ocurre sin Internet?**
+
 La aplicación muestra el estado offline y conserva cambios en una cola SQLite, con sincronización manual disponible.
 
-**¿El backend está listo para producción?**  
+**¿El backend está listo para producción?**
+
 No. Es un backend local de práctica. Para producción se necesita una base de datos real, contraseñas con un algoritmo moderno, HTTPS y gestión segura de claves.
 
-**¿En qué plataforma fue probado principalmente?**  
+**¿En qué plataforma fue probado principalmente?**
+
 Android es la plataforma principal. Algunas funciones dependen del soporte del dispositivo y del plugin utilizado.
