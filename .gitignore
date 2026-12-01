@@ -44,5 +44,19 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+# Firma de release
+/android/key.properties
+*.jks
+*.keystore
+
 # Widget Preview related
 .widget_preview/
+
+# Secretos de integraciones
+.env
+.env.*
+*.env
+!*.env.example
+.tmp/
+.freebuff/
+.mimocode/

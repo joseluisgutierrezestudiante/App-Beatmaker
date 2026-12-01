@@ -8,7 +8,16 @@ import '../../services/recordings_store.dart';
 import '../studio_palette.dart';
 
 class RecordingSheet extends StatefulWidget {
-  const RecordingSheet({super.key});
+  const RecordingSheet({
+    super.key,
+    this.namespace,
+    this.onAssign,
+    this.targetPadLabel,
+  });
+
+  final String? namespace;
+  final Future<void> Function(RecordedSample sample)? onAssign;
+  final String? targetPadLabel;
 
   @override
   State<RecordingSheet> createState() => _RecordingSheetState();
@@ -20,7 +29,9 @@ class _RecordingSheetState extends State<RecordingSheet> {
   @override
   void initState() {
     super.initState();
-    _controller = RecordingController();
+    _controller = RecordingController(
+      store: RecordingsStore(namespace: widget.namespace),
+    );
     unawaited(_controller.load());
   }
 
@@ -83,6 +94,29 @@ class _RecordingSheetState extends State<RecordingSheet> {
 
     if (confirmed == true) {
       await _controller.delete(sample);
+    }
+  }
+
+  Future<void> _assign(RecordedSample sample) async {
+    final assign = widget.onAssign;
+    if (assign == null) return;
+    try {
+      await assign(sample);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${sample.label} asignada a '
+            '${widget.targetPadLabel ?? 'el pad seleccionado'}.',
+          ),
+        ),
+      );
+    } catch (error) {
+      debugPrint('No se pudo asignar la grabación al pad: $error');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo asignar la grabación.')),
+      );
     }
   }
 
@@ -238,6 +272,10 @@ class _RecordingSheetState extends State<RecordingSheet> {
                         onPlay: () =>
                             unawaited(_controller.togglePlayback(sample)),
                         onShare: () => unawaited(_share(sample)),
+                        onAssign: widget.onAssign == null
+                            ? null
+                            : () => unawaited(_assign(sample)),
+                        targetPadLabel: widget.targetPadLabel,
                         onDelete: () => unawaited(_confirmDelete(sample)),
                       ),
                 ],
@@ -260,13 +298,13 @@ class _RecordingIndicator extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: StudioPalette.accentSoft,
+          color: StudioPalette.errorSoft,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: StudioPalette.accent),
+        border: Border.all(color: StudioPalette.error),
       ),
       child: Row(
         children: [
-          const Icon(Icons.fiber_manual_record, color: StudioPalette.accent),
+          const Icon(Icons.fiber_manual_record, color: StudioPalette.error),
           const SizedBox(width: 10),
           const Expanded(
             child: Text(
@@ -299,7 +337,7 @@ class _MessageBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isError ? const Color(0xFFFF6B6B) : StudioPalette.playing;
+    final color = isError ? StudioPalette.error : StudioPalette.playing;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -337,6 +375,8 @@ class _SampleTile extends StatelessWidget {
     required this.playing,
     required this.onPlay,
     required this.onShare,
+    this.onAssign,
+    this.targetPadLabel,
     required this.onDelete,
   });
 
@@ -344,6 +384,8 @@ class _SampleTile extends StatelessWidget {
   final bool playing;
   final VoidCallback onPlay;
   final VoidCallback onShare;
+  final VoidCallback? onAssign;
+  final String? targetPadLabel;
   final VoidCallback onDelete;
 
   @override
@@ -385,6 +427,14 @@ class _SampleTile extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (onAssign != null)
+              IconButton(
+                tooltip: 'Asignar a ${targetPadLabel ?? 'pad seleccionado'}',
+                visualDensity: VisualDensity.compact,
+                onPressed: onAssign,
+                icon: const Icon(Icons.add_circle_outline, size: 18),
+                color: StudioPalette.accent,
+              ),
             IconButton(
               tooltip: 'Compartir ${sample.label}',
               visualDensity: VisualDensity.compact,

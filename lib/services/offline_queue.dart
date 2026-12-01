@@ -19,7 +19,7 @@ abstract class OfflineQueue {
 class SqfliteOfflineQueue implements OfflineQueue {
   SqfliteOfflineQueue({this.fileName = 'beatmaker_offline.db'});
 
-  static const String table = 'pending_changes';
+  static const String table = 'sync_queue';
 
   final String fileName;
   Future<Database>? _database;
@@ -30,17 +30,32 @@ class SqfliteOfflineQueue implements OfflineQueue {
     final directory = await getDatabasesPath();
     return openDatabase(
       '$directory/$fileName',
-      version: 1,
-      onCreate: (db, _) async {
-        await db.execute(
-          'CREATE TABLE $table ('
-          'id INTEGER PRIMARY KEY AUTOINCREMENT, '
-          'method TEXT NOT NULL, '
-          'path TEXT NOT NULL, '
-          'body TEXT, '
-          'created_at TEXT NOT NULL)',
-        );
+      version: 2,
+      onCreate: (db, _) => _createQueueTable(db),
+      onUpgrade: (db, oldVersion, _) async {
+        if (oldVersion < 2) {
+          final legacy = await db.rawQuery(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name = 'pending_changes'",
+          );
+          if (legacy.isNotEmpty) {
+            await db.execute('ALTER TABLE pending_changes RENAME TO $table');
+          } else {
+            await _createQueueTable(db);
+          }
+        }
       },
+    );
+  }
+
+  Future<void> _createQueueTable(Database db) {
+    return db.execute(
+      'CREATE TABLE $table ('
+      'id INTEGER PRIMARY KEY AUTOINCREMENT, '
+      'method TEXT NOT NULL, '
+      'path TEXT NOT NULL, '
+      'body TEXT, '
+      'created_at TEXT NOT NULL)',
     );
   }
 

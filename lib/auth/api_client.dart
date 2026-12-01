@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../config/api_config.dart';
+import '../services/http_support.dart';
 import 'token_storage.dart';
 
 class ApiException implements Exception {
@@ -25,12 +28,14 @@ class ApiClient {
     required this.client,
     required this.tokenStorage,
     required this.onUnauthorized,
-  }) : baseUrl = baseUrl.replaceAll(RegExp(r'/+$'), '');
+    this.timeout = ApiConfig.timeout,
+  }) : baseUrl = normalizeBaseUrl(baseUrl);
 
   final String baseUrl;
   final http.Client client;
   final TokenStorage tokenStorage;
   final void Function() onUnauthorized;
+  final Duration timeout;
 
   Future<http.Response> get(String path, {bool authenticated = true}) =>
       _send('GET', path, authenticated: authenticated);
@@ -58,7 +63,7 @@ class ApiClient {
     required bool authenticated,
   }) async {
     final token = authenticated ? await tokenStorage.readToken() : null;
-    final normalizedPath = path.startsWith('/') ? path : '/$path';
+    final normalizedPath = normalizeHttpPath(path);
     final uri = Uri.parse('$baseUrl$normalizedPath');
     final headers = <String, String>{
       'Accept': 'application/json',
@@ -68,15 +73,20 @@ class ApiClient {
 
     final http.Response response;
     try {
-      response = switch (method) {
-        'GET' => await client.get(uri, headers: headers),
-        'POST' => await client.post(
+      final pending = switch (method) {
+        'GET' => client.get(uri, headers: headers),
+        'POST' => client.post(
           uri,
           headers: headers,
           body: body == null ? null : jsonEncode(body),
         ),
         _ => throw const ApiException('Método HTTP no soportado.'),
       };
+      response = await pending.timeout(timeout);
+    } on TimeoutException {
+      throw const ApiException(
+        'La conexión tardó demasiado. Inténtalo de nuevo.',
+      );
     } on ApiException {
       rethrow;
     } catch (_) {
@@ -84,8 +94,14 @@ class ApiClient {
     }
 
     if (response.statusCode == 401) {
-      onUnauthorized();
-      throw const UnauthorizedException();
+      if (authenticated) {
+        onUnauthorized();
+        throw const UnauthorizedException();
+      }
+      throw ApiException(
+        _messageFrom(response.body) ?? 'Correo o contraseña incorrectos.',
+        statusCode: 401,
+      );
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiException(
@@ -95,4 +111,6 @@ class ApiClient {
     }
     return response;
   }
+
+  static String? _messageFrom(String body) => httpErrorMessage(body);
 }

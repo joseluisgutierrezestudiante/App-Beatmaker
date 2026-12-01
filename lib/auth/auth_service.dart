@@ -1,3 +1,4 @@
+import '../config/api_config.dart';
 import 'api_client.dart';
 import 'jwt_helper.dart';
 import 'models/auth_user.dart';
@@ -14,7 +15,7 @@ class AuthService {
     required String password,
   }) async {
     final response = await api.post(
-      '/login',
+      ApiConfig.loginPath,
       body: <String, dynamic>{'email': email, 'password': password},
       authenticated: false,
     );
@@ -33,7 +34,7 @@ class AuthService {
     }
 
     await storage.saveToken(token);
-    return user;
+    return _mergeUserPayload(token, user, payload['user']);
   }
 
   Future<AuthUser?> restoreSession() async {
@@ -48,5 +49,27 @@ class AuthService {
     return user;
   }
 
+  Future<bool> hasStoredToken() async {
+    final token = await storage.readToken();
+    return token != null && token.isNotEmpty;
+  }
+
   Future<void> logout() => storage.clearToken();
+
+  AuthUser _mergeUserPayload(
+    String token,
+    AuthUser user,
+    Object? rawUser,
+  ) {
+    if (rawUser is! Map) return user;
+
+    try {
+      return AuthUser.fromClaims(
+        {...JwtHelper.decode(token), ...Map<String, dynamic>.from(rawUser)},
+        user.expiresAt,
+      );
+    } catch (_) {
+      return user;
+    }
+  }
 }

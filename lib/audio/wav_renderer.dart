@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -23,11 +24,15 @@ class WavRenderer {
   // Las muestras decodificadas se reutilizan entre exportaciones.
   static final Map<String, Float32List> _cache = {};
 
+  static void clearCache() => _cache.clear();
+
   Future<RenderedAudio> render({
     required BeatPattern pattern,
     required List<String> sampleFiles,
     required int bpm,
     bool Function(int track)? isAudible,
+    String? backgroundLoopPath,
+    double backgroundLoopVolume = 0.8,
   }) async {
     final stepSamples = (sampleRate * 60 / bpm / 4).round();
     final samples = <int, Float32List>{};
@@ -65,6 +70,16 @@ class WavRenderer {
       }
     }
 
+    if (backgroundLoopPath != null && backgroundLoopPath.isNotEmpty) {
+      final loop = _cache['$backgroundLoopPath@${mix.length}'] ??=
+          await _loadSample(backgroundLoopPath, maxFrames: mix.length);
+      if (loop.isNotEmpty) {
+        for (var i = 0; i < mix.length; i++) {
+          mix[i] += loop[i % loop.length] * backgroundLoopVolume;
+        }
+      }
+    }
+
     // Si la suma supera el rango, se baja el volumen en vez de recortar.
     var peak = 0.0;
     for (final value in mix) {
@@ -82,13 +97,19 @@ class WavRenderer {
     );
   }
 
-  Future<Float32List> _loadSample(String asset) async {
-    final data = await rootBundle.load('assets/$asset');
-    final bytes = data.buffer.asUint8List(
-      data.offsetInBytes,
-      data.lengthInBytes,
-    );
+  Future<Float32List> _loadSample(String path, {int? maxFrames}) async {
+    final bytes = path.startsWith('sounds/')
+        ? await _loadAsset(path)
+        : await File(path).readAsBytes();
+    return _decodeWav(bytes, maxFrames: maxFrames);
+  }
 
+  Future<Uint8List> _loadAsset(String asset) async {
+    final data = await rootBundle.load('assets/$asset');
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  }
+
+  Float32List _decodeWav(Uint8List bytes, {int? maxFrames}) {
     var offset = 12;
     int? format;
     int? channels;
@@ -117,7 +138,14 @@ class WavRenderer {
         if (format == null || channels == null || bits == null) {
           throw const FormatException('El WAV no tiene cabecera fmt.');
         }
-        pcm = _decodePcm(bytes, body, size, channels, bits);
+        pcm = _decodePcm(
+          bytes,
+          body,
+          size,
+          channels,
+          bits,
+          maxFrames: maxFrames,
+        );
       }
 
       // Los chunks se alinean a dos bytes.
@@ -136,15 +164,19 @@ class WavRenderer {
     int start,
     int length,
     int channels,
-    int bits,
-  ) {
+    int bits, {
+    int? maxFrames,
+  }) {
     // Todas las muestras de la app son PCM mono de 16 bits.
     if (bits != 16) {
       throw FormatException('Formato de audio no soportado ($bits bits).');
     }
 
     final frameBytes = channels * 2;
-    final frames = length ~/ frameBytes;
+    final availableFrames = length ~/ frameBytes;
+    final frames = maxFrames == null
+        ? availableFrames
+        : math.min(availableFrames, maxFrames);
     final view = ByteData.sublistView(
       bytes,
       start,

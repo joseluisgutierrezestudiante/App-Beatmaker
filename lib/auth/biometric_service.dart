@@ -48,25 +48,37 @@ class LocalAuthPlatform implements BiometricPlatform {
 
 enum BiometricResult { success, cancelled, unavailable, error }
 
+enum BiometricAvailability { available, notSupported, notEnrolled, error }
+
 class BiometricService {
   BiometricService({BiometricPlatform? platform})
     : platform = platform ?? LocalAuthPlatform();
 
   final BiometricPlatform platform;
 
-  Future<bool> isSupported() async {
+  Future<BiometricAvailability> availability() async {
     try {
-      if (!await platform.isDeviceSupported()) return false;
-      if (!await platform.canCheckBiometrics()) return false;
+      if (!await platform.isDeviceSupported()) {
+        return BiometricAvailability.notSupported;
+      }
+      if (!await platform.canCheckBiometrics()) {
+        return BiometricAvailability.notSupported;
+      }
       final biometrics = await platform.getAvailableBiometrics();
-      return biometrics.isNotEmpty;
+      if (biometrics.isEmpty) {
+        return BiometricAvailability.notEnrolled;
+      }
+      return BiometricAvailability.available;
     } on PlatformException catch (error) {
       debugPrint('Biometría no disponible: ${error.code}');
-      return false;
+      return BiometricAvailability.error;
     } catch (_) {
-      return false;
+      return BiometricAvailability.error;
     }
   }
+
+  Future<bool> isSupported() async =>
+      await availability() == BiometricAvailability.available;
 
   Future<BiometricResult> authenticate() async {
     try {

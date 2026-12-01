@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../ui/login_screen.dart';
@@ -23,6 +24,8 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
+  bool _enrollBiometrics = false;
+
   @override
   void initState() {
     super.initState();
@@ -43,11 +46,28 @@ class _AuthGateState extends State<AuthGate> {
         ),
         AuthStatus.unauthenticated => LoginScreen(
           biometricController: widget.biometricController,
-          onLocalMode: widget.auth.enterLocalMode,
+          allowBiometricUnlock: widget.auth.canLock,
+          onBiometricEnroll: widget.biometricController == null ||
+                  widget.auth.biometricEnabled
+              ? null
+              : () async {
+                  final biometric = widget.biometricController!;
+                  final verified = await biometric.authenticate();
+                  if (verified) {
+                    _enrollBiometrics = true;
+                    return null;
+                  }
+                  return biometric.message ??
+                      'No se pudo verificar la biometría.';
+                },
+          onLocalMode: kDebugMode ? widget.auth.enterLocalMode : null,
           onLogin: ({required email, required password}) async {
+            final enroll = _enrollBiometrics;
+            _enrollBiometrics = false;
             final signedIn = await widget.auth.login(
               email: email,
               password: password,
+              enableBiometrics: enroll,
             );
             return signedIn ? null : widget.auth.error;
           },

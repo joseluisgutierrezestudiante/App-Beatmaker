@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'api_exceptions.dart';
+import 'http_support.dart';
 
 typedef TokenReader = Future<String?> Function();
 
@@ -14,7 +15,7 @@ class ApiService {
     this.timeout = const Duration(seconds: 15),
     this.tokenReader,
     this.onUnauthorized,
-  }) : baseUrl = baseUrl.replaceAll(RegExp(r'/+$'), '');
+  }) : baseUrl = normalizeBaseUrl(baseUrl);
 
   final String baseUrl;
   final http.Client client;
@@ -76,7 +77,7 @@ class ApiService {
       }
     }
 
-    final normalizedPath = path.startsWith('/') ? path : '/$path';
+    final normalizedPath = normalizeHttpPath(path);
     final uri = Uri.parse('$baseUrl$normalizedPath')
         .replace(queryParameters: query);
     final encodedBody = body == null ? null : jsonEncode(body);
@@ -142,25 +143,11 @@ class ApiService {
   }
 
   static String _messageFrom(String body, int status) {
-    if (body.isEmpty) {
-      return 'El servidor devolvió un error ($status).';
-    }
-
-    try {
-      final decoded = jsonDecode(body);
-      if (decoded is Map<String, dynamic>) {
-        final value = decoded['message'] ?? decoded['error'];
-        if (value is String && value.isNotEmpty) {
-          return value;
-        }
-      }
-      if (decoded is String && decoded.isNotEmpty) {
-        return decoded;
-      }
-    } catch (_) {
-      return 'Respuesta del servidor no válida ($status).';
-    }
-
-    return 'El servidor devolvió un error ($status).';
+    final message = httpErrorMessage(
+      body,
+      keys: const <String>['message', 'error'],
+      allowPlainString: true,
+    );
+    return message ?? 'El servidor devolvió un error ($status).';
   }
 }

@@ -76,7 +76,7 @@ class ApiStatusCard extends StatelessWidget {
           children: [
             Text(
               controller.error ?? 'Error desconocido.',
-              style: const TextStyle(fontSize: 12, color: Color(0xFFFF6B6B)),
+              style: const TextStyle(fontSize: 12, color: StudioPalette.error),
             ),
             const SizedBox(height: 4),
             TextButton.icon(

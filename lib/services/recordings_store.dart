@@ -1,6 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+
+import '../storage/session_namespace.dart';
 
 class RecordedSample {
   const RecordedSample({
@@ -30,23 +33,60 @@ class RecordedSample {
 }
 
 class RecordingsStore {
-  RecordingsStore({Future<Directory> Function()? directoryProvider})
-    : _directoryProvider =
-          directoryProvider ?? getApplicationDocumentsDirectory;
+  RecordingsStore({
+    Future<Directory> Function()? directoryProvider,
+    String? namespace,
+  }) : _directoryProvider =
+           directoryProvider ?? getApplicationDocumentsDirectory,
+       _namespace = safeSessionNamespace(namespace);
 
   static const String folderName = 'recordings';
 
   final Future<Directory> Function() _directoryProvider;
+  final String? _namespace;
 
   Future<Directory> _folder() async {
     final documents = await _directoryProvider();
-    final folder = Directory(
+    final base = Directory(
       '${documents.path}${Platform.pathSeparator}$folderName',
+    );
+
+    if (_namespace == null) {
+      if (!await base.exists()) {
+        await base.create(recursive: true);
+      }
+      return base;
+    }
+
+    final folder = Directory(
+      '${base.path}${Platform.pathSeparator}$_namespace',
     );
     if (!await folder.exists()) {
       await folder.create(recursive: true);
+      await _migrateLegacy(base, folder);
     }
     return folder;
+  }
+
+  Future<void> _migrateLegacy(Directory source, Directory target) async {
+    try {
+      if (!await source.exists()) return;
+
+      await for (final entity in source.list()) {
+        if (entity is! File || !entity.path.toLowerCase().endsWith('.wav')) {
+          continue;
+        }
+
+        final name = entity.uri.pathSegments.last;
+        final destination = File(
+          '${target.path}${Platform.pathSeparator}$name',
+        );
+        if (await destination.exists()) continue;
+        await entity.rename(destination.path);
+      }
+    } catch (error) {
+      debugPrint('No se pudieron migrar las grabaciones: $error');
+    }
   }
 
   Future<String> newTemporaryPath() async {

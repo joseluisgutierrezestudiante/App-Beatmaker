@@ -2,13 +2,32 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'session_namespace.dart';
+
 class PatternStore {
-  static const String _key = 'beatmaker.pattern.v1';
+  PatternStore({String? namespace})
+    : _namespace = safeSessionNamespace(namespace);
+
+  static const String _legacyKey = 'beatmaker.pattern.v1';
+
+  final String? _namespace;
+
+  String get _key =>
+      _namespace == null ? _legacyKey : '$_legacyKey.$_namespace';
 
   Future<Map<String, dynamic>?> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_key);
+      var raw = prefs.getString(_key);
+
+      if (raw == null && _namespace != null) {
+        raw = prefs.getString(_legacyKey);
+        if (raw != null) {
+          await prefs.setString(_key, raw);
+          await prefs.remove(_legacyKey);
+        }
+      }
+
       if (raw == null) return null;
 
       final decoded = jsonDecode(raw);

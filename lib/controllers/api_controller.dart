@@ -22,6 +22,7 @@ class ApiController extends ChangeNotifier {
   ApiLoadStatus _status = ApiLoadStatus.idle;
   ServerStatus? _data;
   String? _error;
+  bool _disposed = false;
 
   ApiLoadStatus get status => _status;
   ServerStatus? get data => _data;
@@ -32,7 +33,7 @@ class ApiController extends ChangeNotifier {
   Future<void> refresh() async {
     _status = ApiLoadStatus.loading;
     _error = null;
-    notifyListeners();
+    _notify();
 
     try {
       final payload = await service.get(path, authenticated: false);
@@ -62,7 +63,17 @@ class ApiController extends ChangeNotifier {
       _error = 'No se pudo consultar el estado del servidor.';
       _status = ApiLoadStatus.error;
     } finally {
-      notifyListeners();
+      _notify();
     }
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

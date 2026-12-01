@@ -11,6 +11,8 @@ class LoginScreen extends StatefulWidget {
     required this.onLogin,
     this.biometricController,
     this.onBiometricSuccess,
+    this.onBiometricEnroll,
+    this.allowBiometricUnlock,
     this.onLocalMode,
   });
 
@@ -21,6 +23,8 @@ class LoginScreen extends StatefulWidget {
   onLogin;
   final BiometricController? biometricController;
   final Future<String?> Function()? onBiometricSuccess;
+  final Future<String?> Function()? onBiometricEnroll;
+  final bool? allowBiometricUnlock;
   final VoidCallback? onLocalMode;
 
   @override
@@ -33,6 +37,7 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _error;
   bool _busy = false;
   bool _obscurePassword = true;
+  bool _enrollBiometrics = false;
 
   @override
   void initState() {
@@ -67,6 +72,18 @@ class _LoginScreenState extends State<LoginScreen> {
       _busy = true;
     });
 
+    if (_enrollBiometrics && widget.onBiometricEnroll != null) {
+      final enrollmentError = await widget.onBiometricEnroll!();
+      if (!mounted) return;
+      if (enrollmentError != null) {
+        setState(() {
+          _busy = false;
+          _error = enrollmentError;
+        });
+        return;
+      }
+    }
+
     final error = await widget.onLogin(email: email, password: password);
     if (!mounted) return;
 
@@ -100,7 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Color(0xFF17171C), StudioPalette.canvasDeep],
+                  colors: [StudioPalette.surface, StudioPalette.canvasDeep],
                 ),
               ),
             ),
@@ -112,9 +129,30 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Container(
                 width: 500,
                 height: 500,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: RadialGradient(
-                    colors: [Color(0x2EE8392F), Color(0x00E8392F)],
+                    colors: [
+                      StudioPalette.accent.withValues(alpha: 0.18),
+                      StudioPalette.accent.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: -220,
+            left: -180,
+            child: IgnorePointer(
+              child: Container(
+                width: 520,
+                height: 520,
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    colors: [
+                      StudioPalette.acid.withValues(alpha: 0.08),
+                      StudioPalette.acid.withValues(alpha: 0),
+                    ],
                   ),
                 ),
               ),
@@ -250,11 +288,11 @@ class _LoginScreenState extends State<LoginScreen> {
               colors: [StudioPalette.accentAlt, StudioPalette.accent],
             ),
             borderRadius: BorderRadius.circular(19),
-            boxShadow: const [
+            boxShadow: [
               BoxShadow(
-                color: Color(0x44E8392F),
+                color: StudioPalette.accent.withValues(alpha: 0.35),
                 blurRadius: 28,
-                offset: Offset(0, 10),
+                offset: const Offset(0, 10),
               ),
             ],
           ),
@@ -448,7 +486,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           if (widget.biometricController != null) ...[
             const SizedBox(height: 12),
-            _buildBiometricButton(),
+            _buildBiometricControls(),
           ],
           if (widget.onLocalMode != null) ...[
             const SizedBox(height: 10),
@@ -493,14 +531,20 @@ class _LoginScreenState extends State<LoginScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       decoration: BoxDecoration(
-        color: StudioPalette.accentSoft,
+        color: StudioPalette.errorSoft,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0x66E8392F)),
+        border: Border.all(
+          color: StudioPalette.error.withValues(alpha: 0.5),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.error_outline, size: 17, color: Color(0xFFFF8178)),
+          const Icon(
+            Icons.error_outline,
+            size: 17,
+            color: StudioPalette.error,
+          ),
           const SizedBox(width: 9),
           Expanded(
             child: Text(
@@ -508,7 +552,7 @@ class _LoginScreenState extends State<LoginScreen> {
               style: const TextStyle(
                 fontSize: 12,
                 height: 1.4,
-                color: Color(0xFFFFA29B),
+                color: StudioPalette.errorText,
               ),
             ),
           ),
@@ -517,27 +561,49 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildBiometricButton() {
+  Widget _buildBiometricControls() {
     return AnimatedBuilder(
       animation: widget.biometricController!,
       builder: (context, _) {
         final biometric = widget.biometricController!;
         if (!biometric.canShowButton) return const SizedBox.shrink();
 
+        final canEnroll = widget.onBiometricEnroll != null;
+        final canUnlock = widget.allowBiometricUnlock ?? true;
+        if (!canEnroll && !canUnlock) return const SizedBox.shrink();
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            OutlinedButton.icon(
-              onPressed: biometric.isBusy || _busy
-                  ? null
-                  : _authenticateBiometric,
-              icon: const Icon(Icons.fingerprint),
-              label: Text(
-                biometric.isAuthenticating
-                    ? 'Verificando biometría...'
-                    : 'Entrar con biometría',
+            if (canEnroll)
+              CheckboxListTile(
+                key: const Key('biometric-enroll-toggle'),
+                value: _enrollBiometrics,
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+                title: const Text(
+                  'Activar desbloqueo biométrico',
+                  style: TextStyle(fontSize: 12),
+                ),
+                onChanged: _busy
+                    ? null
+                    : (value) =>
+                        setState(() => _enrollBiometrics = value ?? false),
               ),
-            ),
+            if (canUnlock)
+              OutlinedButton.icon(
+                key: const Key('biometric-unlock-button'),
+                onPressed: biometric.isBusy || _busy
+                    ? null
+                    : _authenticateBiometric,
+                icon: const Icon(Icons.fingerprint),
+                label: Text(
+                  biometric.isAuthenticating
+                      ? 'Verificando biometría...'
+                      : 'Entrar con biometría',
+                ),
+              ),
             if (biometric.message != null) ...[
               const SizedBox(height: 7),
               Text(

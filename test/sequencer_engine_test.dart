@@ -77,4 +77,37 @@ void main() {
 
     sequencer.stop();
   });
+
+  testWidgets('el volumen de pista escala la velocidad del paso', (
+    tester,
+  ) async {
+    final audio = _RecordingAudioEngine();
+    final pattern = BeatPattern(tracks: 1, steps: 4)..setVelocity(0, 0, 0.8);
+    final engine = SequencerEngine(
+      pattern: pattern,
+      sampleFiles: const ['sounds/kick.wav'],
+      audio: audio,
+      trackVolumes: const [0.5],
+    );
+    addTearDown(engine.dispose);
+
+    engine.start();
+    await tester.pump(const Duration(milliseconds: 1));
+
+    expect(audio.volumes, [0.4]);
+    engine.stop();
+  });
+}
+
+class _RecordingAudioEngine extends AudioEngine {
+  final List<double> volumes = [];
+
+  @override
+  Future<void> play(
+    String file, {
+    double volume = 1.0,
+    String? chokeGroup,
+  }) async {
+    volumes.add(volume);
+  }
 }

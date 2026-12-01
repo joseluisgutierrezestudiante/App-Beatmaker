@@ -31,6 +31,7 @@ class OfflineSyncController extends ChangeNotifier {
   int _pending = 0;
   String? _message;
   bool _syncing = false;
+  bool _disposed = false;
 
   SyncStatus get status => _status;
   int get pending => _pending;
@@ -52,12 +53,12 @@ class OfflineSyncController extends ChangeNotifier {
       }
       _status = SyncStatus.failed;
       await refreshPendingCount();
-      notifyListeners();
+      _notify();
       return false;
     } on RestException catch (error) {
       _message = error.message;
       _status = SyncStatus.failed;
-      notifyListeners();
+      _notify();
       return false;
     }
   }
@@ -69,14 +70,14 @@ class OfflineSyncController extends ChangeNotifier {
     if (changes.isEmpty) {
       _status = SyncStatus.synced;
       _message = 'No hay cambios pendientes.';
-      notifyListeners();
+      _notify();
       return;
     }
 
     _syncing = true;
     _status = SyncStatus.syncing;
     _message = 'Sincronizando ${changes.length} cambio(s)...';
-    notifyListeners();
+    _notify();
 
     try {
       for (final change in changes) {
@@ -96,7 +97,7 @@ class OfflineSyncController extends ChangeNotifier {
     } finally {
       _syncing = false;
       await refreshPendingCount();
-      notifyListeners();
+      _notify();
     }
   }
 
@@ -106,7 +107,7 @@ class OfflineSyncController extends ChangeNotifier {
     } catch (_) {
       _pending = 0;
     }
-    notifyListeners();
+    _notify();
   }
 
   Future<void> cacheStatus(ServerStatus status) {
@@ -128,13 +129,18 @@ class OfflineSyncController extends ChangeNotifier {
       unawaited(syncPending());
     } else {
       _message = 'Sin conexión: los cambios se guardarán en el dispositivo.';
-      notifyListeners();
+      _notify();
     }
     unawaited(refreshPendingCount());
   }
 
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     connectivity.removeListener(_onConnectivityChanged);
     super.dispose();
   }

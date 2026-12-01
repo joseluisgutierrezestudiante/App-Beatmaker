@@ -16,30 +16,28 @@ void main() {
     expect(find.text('MONOLITO BEATS'), findsOneWidget);
     expect(find.text('PADS'), findsOneWidget);
     expect(find.text('Banco 1'), findsOneWidget);
-    expect(find.text('1 COMPÁS'), findsOneWidget);
-    expect(find.text('120 BPM'), findsOneWidget);
-    expect(find.byTooltip('Exportar audio'), findsOneWidget);
-    expect(find.byTooltip('Importar audio'), findsOneWidget);
+    expect(find.text('SECUENCIADOR'), findsNothing);
+    expect(find.byKey(const Key('step-0-0')), findsNothing);
   });
 
-  testWidgets('navega a la biblioteca de muestras y a recordatorios', (
+  testWidgets('navega a editor, mixer y recordatorios', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: BeatmakerScreen()));
     await tester.pump(const Duration(milliseconds: 100));
 
-    await tester.tap(find.text('SAMPLE'));
+    await tester.tap(find.text('EDITOR'));
     await tester.pumpAndSettle();
-    expect(find.text('BIBLIOTECA DE MUESTRAS'), findsOneWidget);
-    expect(find.text('kick.wav'), findsWidgets);
+    expect(find.text('EDITOR DE SAMPLE'), findsOneWidget);
+
+    await tester.tap(find.text('MIXER'));
+    await tester.pumpAndSettle();
+    expect(find.text('MASTER'), findsOneWidget);
+    expect(find.text('CANALES'), findsOneWidget);
 
     await tester.tap(find.text('MORE'));
     await tester.pumpAndSettle();
     expect(find.text('Recordatorio diario'), findsOneWidget);
-
-    await tester.tap(find.text('SEQ'));
-    await tester.pumpAndSettle();
-    expect(find.text('SECUENCIADOR'), findsOneWidget);
   });
 
   testWidgets('activa y desactiva el modo en vivo desde herramientas', (
@@ -53,7 +51,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(liveTool);
     await tester.pumpAndSettle();
-    expect(find.text('LIVE'), findsOneWidget);
     expect(find.byTooltip('Desactivar modo en vivo'), findsOneWidget);
 
     await tester.tap(liveTool);
@@ -138,40 +135,4 @@ void main() {
     expect(find.text('1. Estribillo'), findsOneWidget);
   });
 
-  testWidgets('deshace y rehace una edición del secuenciador', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const MaterialApp(home: BeatmakerScreen()));
-    await tester.pump(const Duration(milliseconds: 100));
-
-    await tester.tap(find.text('SEQ'));
-    await tester.pumpAndSettle();
-
-    final step = find.byKey(const Key('step-0-0'));
-    await tester.ensureVisible(step);
-    await tester.pumpAndSettle();
-
-    Color stepColor() {
-      final container = tester.widget<Container>(
-        find.descendant(of: step, matching: find.byType(Container)).first,
-      );
-      return (container.decoration! as BoxDecoration).color!;
-    }
-
-    final originalColor = stepColor();
-    await tester.tap(step);
-    await tester.pumpAndSettle();
-    final editedColor = stepColor();
-    expect(editedColor, isNot(originalColor));
-
-    await tester.ensureVisible(find.byKey(const Key('undo-tool')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('undo-tool')));
-    await tester.pumpAndSettle();
-    expect(stepColor(), originalColor);
-
-    await tester.tap(find.byKey(const Key('redo-tool')));
-    await tester.pumpAndSettle();
-    expect(stepColor(), editedColor);
-  });
 }

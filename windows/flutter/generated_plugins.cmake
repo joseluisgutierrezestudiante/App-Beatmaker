@@ -3,6 +3,7 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  audio_decoder
   audioplayers_windows
   connectivity_plus
   flutter_secure_storage_windows

@@ -10,17 +10,25 @@ class StudioTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: const ColorScheme.dark(
-        primary: StudioPalette.accent,
+        primary: StudioPalette.accentDeep,
         onPrimary: Colors.white,
-        secondary: StudioPalette.accentAlt,
-        onSecondary: Colors.white,
+        secondary: StudioPalette.acid,
+        onSecondary: StudioPalette.canvasDeep,
+        tertiary: StudioPalette.techBlue,
+        onTertiary: StudioPalette.canvasDeep,
         surface: StudioPalette.surface,
         onSurface: StudioPalette.textPrimary,
-        error: Color(0xFFFF6B6B),
-        onError: Colors.black,
+        error: StudioPalette.error,
+        onError: StudioPalette.canvasDeep,
       ),
       scaffoldBackgroundColor: StudioPalette.canvasDeep,
       dividerColor: StudioPalette.border,
+      iconTheme: const IconThemeData(color: StudioPalette.textMuted),
+      dividerTheme: const DividerThemeData(
+        color: StudioPalette.border,
+        thickness: 1,
+        space: 1,
+      ),
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
           fontSize: 28,
@@ -62,16 +70,16 @@ class StudioTheme {
           borderSide: const BorderSide(color: StudioPalette.accent, width: 1.4),
         ),
       ),
-      sliderTheme: const SliderThemeData(
+      sliderTheme: SliderThemeData(
         activeTrackColor: StudioPalette.accent,
         inactiveTrackColor: StudioPalette.surfaceHigh,
-        thumbColor: Colors.white,
-        overlayColor: Color(0x33E8392F),
+        thumbColor: StudioPalette.textPrimary,
+        overlayColor: StudioPalette.accent.withValues(alpha: 0.2),
         trackHeight: 3,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: StudioPalette.accent,
+          backgroundColor: StudioPalette.accentDeep,
           foregroundColor: Colors.white,
           elevation: 0,
           minimumSize: const Size(0, 52),
@@ -97,19 +105,62 @@ class StudioTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: StudioPalette.accent,
+          foregroundColor: StudioPalette.accentAlt,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(999),
           ),
         ),
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: const WidgetStatePropertyAll(Colors.white),
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? StudioPalette.canvasDeep
+              : StudioPalette.textMuted,
+        ),
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? StudioPalette.accent
+              ? StudioPalette.acid
               : StudioPalette.surfaceHigh,
         ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 68,
+        elevation: 0,
+        backgroundColor: StudioPalette.canvasDeep,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: StudioPalette.accentSoft,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected)
+                ? StudioPalette.accentAlt
+                : StudioPalette.textMuted,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontSize: 11,
+            letterSpacing: 0.4,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? StudioPalette.textPrimary
+                : StudioPalette.textMuted,
+          ),
+        ),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: StudioPalette.accent,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: StudioPalette.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: StudioPalette.accentAlt,
+        selectionColor: StudioPalette.accent.withValues(alpha: 0.3),
+        selectionHandleColor: StudioPalette.accent,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,

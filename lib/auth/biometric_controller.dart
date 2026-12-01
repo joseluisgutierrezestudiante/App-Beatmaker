@@ -41,10 +41,21 @@ class BiometricController extends ChangeNotifier {
     _message = null;
     notifyListeners();
 
-    final supported = await service.isSupported();
-    _status = supported
-        ? BiometricStatus.available
-        : BiometricStatus.unavailable;
+    final availability = await service.availability();
+    switch (availability) {
+      case BiometricAvailability.available:
+        _status = BiometricStatus.available;
+        _message = null;
+      case BiometricAvailability.notSupported:
+        _status = BiometricStatus.unavailable;
+        _message = 'Este dispositivo no admite biometría.';
+      case BiometricAvailability.notEnrolled:
+        _status = BiometricStatus.unavailable;
+        _message = 'No hay huellas o rostros registrados en el dispositivo.';
+      case BiometricAvailability.error:
+        _status = BiometricStatus.unavailable;
+        _message = 'No se pudo comprobar la biometría del dispositivo.';
+    }
     notifyListeners();
   }
 

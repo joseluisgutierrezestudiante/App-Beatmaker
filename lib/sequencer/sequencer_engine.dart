@@ -10,8 +10,10 @@ class SequencerEngine {
     required this.pattern,
     required this.sampleFiles,
     required this.audio,
+    List<double>? trackVolumes,
   }) : _muted = List.filled(pattern.trackCount, false),
-       _soloed = List.filled(pattern.trackCount, false);
+       _soloed = List.filled(pattern.trackCount, false),
+       _trackVolumes = _validatedTrackVolumes(pattern.trackCount, trackVolumes);
 
   BeatPattern pattern;
   final List<String> sampleFiles;
@@ -23,14 +25,17 @@ class SequencerEngine {
 
   final List<bool> _muted;
   final List<bool> _soloed;
+  final List<double> _trackVolumes;
 
   final Stopwatch _clock = Stopwatch();
   Timer? _timer;
   Duration _nextTickAt = Duration.zero;
   int _nextStep = 0;
-  int _bpm = 120;
+  int _bpm = 90;
+  double _swing = 0;
 
   int get bpm => _bpm;
+  double get swing => _swing;
   bool get isPlaying => playing.value;
   bool get hasSolo => _soloed.contains(true);
 
@@ -40,6 +45,15 @@ class SequencerEngine {
   bool isMuted(int track) => _muted[track];
 
   bool isSoloed(int track) => _soloed[track];
+
+  double trackVolume(int track) => _trackVolumes[track];
+
+  void setTrackVolume(int track, double value) {
+    if (!value.isFinite || value < 0 || value > 1) {
+      throw ArgumentError.value(value, 'value', 'Debe estar entre 0 y 1.');
+    }
+    _trackVolumes[track] = value;
+  }
 
   bool isAudible(int track) {
     if (_muted[track]) return false;
@@ -87,6 +101,14 @@ class SequencerEngine {
     _scheduleNextTick();
   }
 
+  void setSwing(double value) {
+    _swing = value.clamp(0.0, 0.3).toDouble();
+    if (!isPlaying || currentStep.value < 0) return;
+
+    _nextTickAt = _clock.elapsed + _intervalAfterStep(currentStep.value);
+    _scheduleNextTick();
+  }
+
   void toggleMute(int track) {
     _muted[track] = !_muted[track];
   }
@@ -105,10 +127,9 @@ class SequencerEngine {
     final now = _clock.elapsed;
     var delay = _nextTickAt - now;
 
-    if (delay < -_stepDuration) {
-      final missedSteps = -delay.inMicroseconds ~/ _stepDuration.inMicroseconds;
-      _nextStep = (_nextStep + missedSteps) % pattern.steps;
-      _nextTickAt += _stepDuration * missedSteps;
+    while (delay < -_stepDuration) {
+      _nextTickAt += _intervalAfterStep(_nextStep);
+      _nextStep = (_nextStep + 1) % pattern.steps;
       delay = _nextTickAt - now;
     }
 
@@ -119,10 +140,18 @@ class SequencerEngine {
     if (!isPlaying) return;
 
     _emitStep(_nextStep);
+    final playedStep = _nextStep;
     _nextStep = (_nextStep + 1) % pattern.steps;
     if (_nextStep == 0) completedLoops.value++;
-    _nextTickAt += _stepDuration;
+    _nextTickAt += _intervalAfterStep(playedStep);
     _scheduleNextTick();
+  }
+
+  Duration _intervalAfterStep(int step) {
+    final multiplier = step.isEven ? 1 + _swing : 1 - _swing;
+    return Duration(
+      microseconds: (_stepDuration.inMicroseconds * multiplier).round(),
+    );
   }
 
   void _emitStep(int step) {
@@ -133,9 +162,28 @@ class SequencerEngine {
 
       final velocity = pattern.velocity(track, step);
       if (velocity > 0) {
-        unawaited(audio.play(sampleFiles[track], volume: velocity));
+        unawaited(
+          audio.play(
+            sampleFiles[track],
+            volume: velocity * _trackVolumes[track],
+          ),
+        );
       }
     }
+  }
+
+  static List<double> _validatedTrackVolumes(
+    int trackCount,
+    List<double>? volumes,
+  ) {
+    final result = volumes == null
+        ? List<double>.filled(trackCount, 1)
+        : List<double>.of(volumes);
+    if (result.length != trackCount ||
+        result.any((volume) => !volume.isFinite || volume < 0 || volume > 1)) {
+      throw ArgumentError.value(volumes, 'trackVolumes');
+    }
+    return result;
   }
 
   void dispose() {

@@ -1,5 +1,5 @@
 name: beatmaker
-description: "A 16-step drum machine with cached samples and a responsive studio UI."
+description: "A mobile music sampler and recording studio with pads, loops, and mixing."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -35,6 +35,7 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   audioplayers: ^6.8.1
+  audio_decoder: ^0.8.1
   flutter_local_notifications: ^23.0.1
   timezone: ^0.11.2
   flutter_timezone: ^5.1.1

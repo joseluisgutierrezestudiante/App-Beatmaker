@@ -10,6 +10,7 @@ class ImportedWav {
 
 class WavSession {
   static const String _chunkId = 'MONO';
+  static const int maxSessionBytes = 256 * 1024;
 
   static Uint8List withSession(Uint8List wav, Map<String, dynamic> session) {
     final payload = utf8.encode(jsonEncode(session));
@@ -53,7 +54,7 @@ class WavSession {
         rate = fmt.getUint32(4, Endian.little);
       } else if (id == 'data') {
         dataSize = size;
-      } else if (id == _chunkId) {
+      } else if (id == _chunkId && size <= maxSessionBytes) {
         sessionBytes = Uint8List.sublistView(bytes, body, body + size);
       }
 
