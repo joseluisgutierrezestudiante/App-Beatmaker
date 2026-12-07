@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../controllers/recording_controller.dart';
+import '../../services/imported_audio_memory_store.dart';
 import '../../services/recordings_store.dart';
 import '../studio_palette.dart';
 
@@ -54,9 +55,13 @@ class _RecordingSheetState extends State<RecordingSheet> {
         : box.localToGlobal(Offset.zero) & box.size;
 
     try {
+      final bytes = ImportedAudioMemoryStore.read(sample.path);
+      final file = bytes == null
+          ? XFile(sample.path, mimeType: 'audio/wav')
+          : XFile.fromData(bytes, mimeType: 'audio/wav', name: sample.name);
       await SharePlus.instance.share(
         ShareParams(
-          files: [XFile(sample.path, mimeType: 'audio/wav')],
+          files: [file],
           subject: 'Grabación de MONOLITO BEATS',
           text: 'Muestra grabada en MONOLITO BEATS.',
           sharePositionOrigin: origin,
@@ -174,13 +179,14 @@ class _RecordingSheetState extends State<RecordingSheet> {
                       color: StudioPalette.textMuted,
                     ),
                   ),
-                  if (!_controller.isAvailable) ...[
+                  if (_controller.isTemporaryInBrowser) ...[
                     const SizedBox(height: 12),
                     const _MessageBanner(
                       message:
-                          'La grabación y el almacenamiento de muestras '
-                          'están disponibles en la app, no en el navegador.',
-                      isError: true,
+                          'Permite el acceso al micrófono. En navegador, la '
+                          'grabación se conserva hasta recargar la página; '
+                          'usa HTTPS o localhost.',
+                      isError: false,
                     ),
                   ],
                   const SizedBox(height: 18),
@@ -191,7 +197,7 @@ class _RecordingSheetState extends State<RecordingSheet> {
                   const SizedBox(height: 14),
                   ElevatedButton.icon(
                     key: Key(recording ? 'record-stop' : 'record-start'),
-                    onPressed: saving || !_controller.isAvailable
+                    onPressed: saving
                         ? null
                         : () {
                             if (recording) {
@@ -217,9 +223,7 @@ class _RecordingSheetState extends State<RecordingSheet> {
                           ? 'Guardando...'
                           : recording
                           ? 'Detener y guardar'
-                          : _controller.isAvailable
-                          ? 'Iniciar grabación'
-                          : 'No disponible en navegador',
+                          : 'Iniciar grabación',
                     ),
                   ),
                   if (_controller.message != null) ...[
@@ -264,12 +268,15 @@ class _RecordingSheetState extends State<RecordingSheet> {
                       ),
                     )
                   else if (_controller.samples.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 16),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Text(
-                        'Aún no hay grabaciones guardadas. Las muestras se '
-                        'guardan en el almacenamiento de la app.',
-                        style: TextStyle(
+                        _controller.isTemporaryInBrowser
+                            ? 'Aún no hay grabaciones. En navegador se '
+                                  'conservan durante esta sesión.'
+                            : 'Aún no hay grabaciones guardadas. Las muestras '
+                                  'se guardan en el almacenamiento de la app.',
+                        style: const TextStyle(
                           fontSize: 11,
                           color: StudioPalette.textDim,
                         ),
@@ -309,7 +316,7 @@ class _RecordingIndicator extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-          color: StudioPalette.errorSoft,
+        color: StudioPalette.errorSoft,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: StudioPalette.error),
       ),

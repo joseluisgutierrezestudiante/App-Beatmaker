@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../controllers/studio_controller.dart';
@@ -78,8 +79,9 @@ class _TransportBar extends StatelessWidget {
                 ),
                 label: Text(playing ? 'Detener' : 'Reproducir'),
                 style: FilledButton.styleFrom(
-                  backgroundColor:
-                      playing ? StudioPalette.error : StudioPalette.accent,
+                  backgroundColor: playing
+                      ? StudioPalette.error
+                      : StudioPalette.accent,
                   foregroundColor: Colors.white,
                   visualDensity: VisualDensity.compact,
                 ),
@@ -134,10 +136,7 @@ class _TransportBar extends StatelessWidget {
                 child: Text(
                   '${controller.bpm}',
                   textAlign: TextAlign.end,
-                  style: const TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 12,
-                  ),
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
                 ),
               ),
             ],
@@ -167,9 +166,12 @@ class _AudioLoopCardState extends State<_AudioLoopCard> {
         type: FileType.custom,
         allowedExtensions: ImportedAudioService.supportedExtensions,
       );
-      final path = picked?.path;
       if (picked == null || !mounted) return;
-      if (path == null) {
+      setState(() => _busy = true);
+      final path = picked.path;
+      final sourceBytes = kIsWeb ? await picked.readAsBytes() : null;
+      if (!mounted) return;
+      if (!kIsWeb && path == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('No se pudo leer el archivo seleccionado.'),
@@ -178,9 +180,9 @@ class _AudioLoopCardState extends State<_AudioLoopCard> {
         return;
       }
 
-      setState(() => _busy = true);
       final audio = await ImportedAudioService.importFile(
-        sourcePath: path,
+        sourcePath: kIsWeb ? null : path,
+        sourceBytes: sourceBytes,
         originalName: picked.name,
         keepOriginal: false,
         namespace: widget.controller.namespace,
@@ -188,8 +190,12 @@ class _AudioLoopCardState extends State<_AudioLoopCard> {
       await widget.controller.setLoopAudio(audio);
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Loop listo: ${audio.name}.')));
+      final sessionNote = kIsWeb
+          ? ' Estará disponible hasta recargar la página.'
+          : '';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Loop listo: ${audio.name}.$sessionNote')),
+      );
     } on ImportedAudioException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -198,7 +204,7 @@ class _AudioLoopCardState extends State<_AudioLoopCard> {
       debugPrint('No se pudo importar el loop: $error');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo importar el loop.')),
+        SnackBar(content: Text('No se pudo importar el loop: $error')),
       );
     } finally {
       if (mounted) setState(() => _busy = false);

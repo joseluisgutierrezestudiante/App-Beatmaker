@@ -4,6 +4,7 @@ import 'package:audio_decoder/audio_decoder.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'imported_audio_memory_store.dart';
 import '../storage/session_namespace.dart';
 
 class ImportedAudioException implements Exception {
@@ -74,35 +75,57 @@ class ImportedAudioService {
   static const List<String> supportedExtensions = [
     'mp3',
     'm4a',
-    'wav',
-    'ogg',
     'aac',
-    'flac',
+    'mp4',
+    'ogg',
+    'oga',
     'opus',
-    'webm',
+    'flac',
     'wma',
     'aiff',
+    'aif',
+    'amr',
+    'caf',
+    'alac',
+    'webm',
+    'wav',
+    'wave',
   ];
 
   static const int maxImportBytes = 50 * 1024 * 1024;
 
   static Future<ImportedAudio> importFile({
-    required String sourcePath,
+    String? sourcePath,
+    Uint8List? sourceBytes,
     required String originalName,
     required bool keepOriginal,
     String? namespace,
   }) async {
-    final source = File(sourcePath);
-    if (!await source.exists()) {
+    if (sourcePath == null && sourceBytes == null) {
+      throw const ImportedAudioException(
+        'El selector no entregó una ruta ni los datos del archivo.',
+      );
+    }
+
+    final source = sourcePath == null ? null : File(sourcePath);
+    if (source != null && !await source.exists()) {
       throw const ImportedAudioException(
         'No se encontró el archivo seleccionado.',
       );
     }
 
-    if (await source.length() > maxImportBytes) {
+    final sourceLength = sourceBytes?.length ?? await source!.length();
+    if (sourceLength == 0) {
+      throw const ImportedAudioException('El archivo seleccionado está vacío.');
+    }
+    if (sourceLength > maxImportBytes) {
       throw const ImportedAudioException(
         'El archivo supera el límite de 50 MB.',
       );
+    }
+
+    if (source == null) {
+      return _importBytes(sourceBytes!, originalName);
     }
 
     final directory = await _audioDirectory(namespace);
@@ -120,7 +143,7 @@ class ImportedAudioService {
       }
 
       await AudioDecoder.convertToWav(
-        sourcePath,
+        source.path,
         wavPath,
         sampleRate: 44100,
         channels: 1,
@@ -149,8 +172,9 @@ class ImportedAudioService {
         await _deleteIfExists(playbackPath);
       }
       debugPrint('No se pudo convertir el audio: $error');
-      throw const ImportedAudioException(
-        'No se pudo convertir el audio. Prueba con MP3, M4A o WAV.',
+      throw ImportedAudioException(
+        'No se pudo leer el formato ${_extension(originalName)}. '
+        'Prueba con MP3, M4A o WAV. ${error.message}',
       );
     } catch (error) {
       await _deleteIfExists(wavPath);
@@ -161,7 +185,57 @@ class ImportedAudioService {
     }
   }
 
+  static Future<ImportedAudio> _importBytes(
+    Uint8List sourceBytes,
+    String originalName,
+  ) async {
+    final format = _extension(originalName).replaceFirst('.', '');
+    try {
+      final wavBytes = await AudioDecoder.convertToWavBytes(
+        sourceBytes,
+        formatHint: format,
+        sampleRate: 44100,
+        channels: 1,
+        bitDepth: 16,
+      );
+      final info = await AudioDecoder.getAudioInfoBytes(
+        wavBytes,
+        formatHint: 'wav',
+      );
+      List<double> waveform;
+      try {
+        waveform = await AudioDecoder.getWaveformBytes(
+          wavBytes,
+          formatHint: 'wav',
+          numberOfSamples: 96,
+        );
+      } catch (error) {
+        debugPrint('No se pudo calcular la forma de onda: $error');
+        waveform = _fallbackWaveform();
+      }
+
+      final path = ImportedAudioMemoryStore.save(wavBytes);
+      return ImportedAudio(
+        name: _displayName(originalName),
+        wavPath: path,
+        playbackPath: path,
+        duration: info.duration,
+        waveform: waveform,
+      );
+    } on AudioConversionException catch (error) {
+      debugPrint('No se pudo leer el formato .$format en navegador: $error');
+      throw ImportedAudioException(
+        'No se pudo leer el formato .$format. Prueba con MP3, M4A o WAV. '
+        '${error.message}',
+      );
+    }
+  }
+
   static Future<void> delete(ImportedAudio audio) async {
+    if (ImportedAudioMemoryStore.isMemoryPath(audio.wavPath)) {
+      ImportedAudioMemoryStore.delete(audio.wavPath);
+      return;
+    }
     await _deleteIfExists(audio.wavPath);
     if (audio.playbackPath != audio.wavPath) {
       await _deleteIfExists(audio.playbackPath);
@@ -169,6 +243,9 @@ class ImportedAudioService {
   }
 
   static bool exists(ImportedAudio audio) {
+    if (ImportedAudioMemoryStore.isMemoryPath(audio.wavPath)) {
+      return ImportedAudioMemoryStore.exists(audio.wavPath);
+    }
     if (!File(audio.wavPath).existsSync()) return false;
     if (audio.playbackPath != audio.wavPath &&
         !File(audio.playbackPath).existsSync()) {

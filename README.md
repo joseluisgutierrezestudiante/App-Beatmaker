@@ -31,11 +31,12 @@ El proyecto integra los fundamentos del módulo: arquitectura Flutter por capas,
 - Recorte `startMs`/`endMs` y pitch preescuchados sin sobrescribir el WAV original.
 - Pitch entre 0.5x y 2x.
 - `WavSlicer` exporta un WAV PCM independiente del rango seleccionado.
+- El importador admite MP3, M4A, WAV y otros formatos decodificables; en navegador conserva las muestras solo durante la sesión actual.
 - La pestaña LOOP incluye transporte (reproducir/detener), indicador de paso y control de BPM (60–200).
 
 ### Grabación
 - Grabación desde micrófono con duración máxima de 60 segundos.
-- Las tomas se guardan como WAV en la carpeta de documentos de la app.
+- En Android y escritorio, las tomas se guardan como WAV en la carpeta de documentos de la app; en navegador permanecen en memoria hasta recargar o cerrar la página.
 - Se pueden preescuchar, compartir, borrar o asignar al pad seleccionado.
 
 ### Persistencia local y offline
@@ -248,6 +249,7 @@ Las pruebas cubren, entre otros:
 - Los bancos reutilizan las muestras WAV incluidas.
 - Las notificaciones programadas pueden retrasarse en Android.
 - La app está probada principalmente en Android; funciones nativas pueden variar en web/escritorio.
+- En navegador, la grabación requiere permiso de micrófono y un contexto seguro (HTTPS o `localhost`); grabaciones y audios importados no persisten al recargar la página.
 
 ---
 

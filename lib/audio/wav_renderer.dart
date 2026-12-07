@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../models/beat_pattern.dart';
+import '../services/imported_audio_memory_store.dart';
 
 /// Resultado de renderizar un patrón: los bytes de un WAV PCM y su duración.
 class RenderedAudio {
@@ -98,9 +99,15 @@ class WavRenderer {
   }
 
   Future<Float32List> _loadSample(String path, {int? maxFrames}) async {
+    final memoryBytes = ImportedAudioMemoryStore.read(path);
     final bytes = path.startsWith('sounds/')
         ? await _loadAsset(path)
-        : await File(path).readAsBytes();
+        : memoryBytes ??
+              (ImportedAudioMemoryStore.isMemoryPath(path)
+                  ? throw StateError(
+                      'El audio importado ya no está disponible en esta sesión.',
+                    )
+                  : await File(path).readAsBytes());
     return _decodeWav(bytes, maxFrames: maxFrames);
   }
 

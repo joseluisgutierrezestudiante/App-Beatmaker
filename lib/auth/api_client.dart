@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
@@ -83,14 +84,20 @@ class ApiClient {
         _ => throw const ApiException('Método HTTP no soportado.'),
       };
       response = await pending.timeout(timeout);
-    } on TimeoutException {
+    } on TimeoutException catch (error) {
+      _logNetworkFailure(method, uri, error);
       throw const ApiException(
         'La conexión tardó demasiado. Inténtalo de nuevo.',
       );
     } on ApiException {
       rethrow;
-    } catch (_) {
+    } catch (error) {
+      _logNetworkFailure(method, uri, error);
       throw const ApiException('No se pudo conectar con el servidor.');
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      _logHttpFailure(method, uri, response);
     }
 
     if (response.statusCode == 401) {
@@ -113,4 +120,32 @@ class ApiClient {
   }
 
   static String? _messageFrom(String body) => httpErrorMessage(body);
+
+  void _logNetworkFailure(String method, Uri uri, Object error) {
+    if (!kDebugMode) return;
+    final webHint = kIsWeb && error is http.ClientException
+        ? ' Comprueba CORS si la app se ejecuta en navegador.'
+        : '';
+    debugPrint(
+      '[HTTP] $method ${_diagnosticUri(uri)} falló: '
+      '${error.runtimeType}: $error.$webHint',
+    );
+  }
+
+  void _logHttpFailure(String method, Uri uri, http.Response response) {
+    if (!kDebugMode) return;
+    final message = _messageFrom(response.body);
+    debugPrint(
+      '[HTTP] $method ${_diagnosticUri(uri)} respondió '
+      '${response.statusCode}${message == null ? '' : ': $message'}',
+    );
+  }
+
+  /// Quita la query del diagnóstico porque puede contener datos sensibles.
+  static Uri _diagnosticUri(Uri uri) => Uri(
+    scheme: uri.scheme,
+    host: uri.host,
+    port: uri.port,
+    path: uri.path,
+  );
 }

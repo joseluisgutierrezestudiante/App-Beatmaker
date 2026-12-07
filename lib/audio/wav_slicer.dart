@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../services/imported_audio_memory_store.dart';
+
 /// Resultado de un recorte WAV independiente (listo para compartir o guardar).
 class WavSlice {
   const WavSlice({required this.bytes, required this.duration});
@@ -23,14 +25,17 @@ class WavSlicer {
       final data = await rootBundle.load('assets/$path');
       return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
     }
+    final memoryBytes = ImportedAudioMemoryStore.read(path);
+    if (memoryBytes != null) return memoryBytes;
+    if (ImportedAudioMemoryStore.isMemoryPath(path)) {
+      throw StateError(
+        'El audio importado ya no está disponible en esta sesión.',
+      );
+    }
     return File(path).readAsBytes();
   }
 
-  static WavSlice slice(
-    Uint8List wav, {
-    required int startMs,
-    int? endMs,
-  }) {
+  static WavSlice slice(Uint8List wav, {required int startMs, int? endMs}) {
     if (startMs < 0 || (endMs != null && endMs <= startMs)) {
       throw const FormatException('Rango de recorte inválido.');
     }
@@ -82,9 +87,10 @@ class WavSlicer {
     final frameBytes = channels * 2;
     final totalFrames = dataSize ~/ frameBytes;
     final startMsFrame = (startMs * sampleRate / 1000).floor();
-    final endMsFrame = endMs == null ? null : (endMs * sampleRate / 1000).ceil();
-    final startFrame =
-        startMsFrame.clamp(0, totalFrames).toInt();
+    final endMsFrame = endMs == null
+        ? null
+        : (endMs * sampleRate / 1000).ceil();
+    final startFrame = startMsFrame.clamp(0, totalFrames).toInt();
     final endFrame = endMsFrame == null
         ? totalFrames
         : endMsFrame.clamp(0, totalFrames).toInt();
@@ -114,18 +120,14 @@ class WavSlicer {
     outView.setUint32(40, payloadLength, Endian.little);
     out.setRange(_headerBytes, out.length, wav, from);
 
-    final durationMs =
-        ((endFrame - startFrame) * 1000 / sampleRate).round();
+    final durationMs = ((endFrame - startFrame) * 1000 / sampleRate).round();
     return WavSlice(
       bytes: out,
       duration: Duration(milliseconds: durationMs),
     );
   }
 
-  static Future<File> saveSlice(
-    WavSlice slice, {
-    required String outputPath,
-  }) {
+  static Future<File> saveSlice(WavSlice slice, {required String outputPath}) {
     return File(outputPath).writeAsBytes(slice.bytes, flush: true);
   }
 

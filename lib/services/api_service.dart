@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'api_exceptions.dart';
@@ -39,7 +40,11 @@ class ApiService {
     return request('PUT', path, body: body, authenticated: authenticated);
   }
 
-  Future<Object?> patch(String path, {Object? body, bool authenticated = true}) {
+  Future<Object?> patch(
+    String path, {
+    Object? body,
+    bool authenticated = true,
+  }) {
     return request('PATCH', path, body: body, authenticated: authenticated);
   }
 
@@ -93,17 +98,22 @@ class ApiService {
         _ => throw RestException('Método HTTP no soportado: $method.'),
       };
       response = await pending.timeout(timeout);
-    } on TimeoutException {
+    } on TimeoutException catch (error) {
+      _logNetworkFailure(method, uri, error);
       throw const NetworkException(
         'La conexión tardó demasiado. Inténtalo de nuevo.',
         isTimeout: true,
       );
     } on RestException {
       rethrow;
-    } catch (_) {
+    } catch (error) {
+      _logNetworkFailure(method, uri, error);
       throw const NetworkException('No se pudo conectar con el servidor.');
     }
 
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      _logHttpFailure(method, uri, response);
+    }
     _validateResponse(response);
 
     if (response.body.isEmpty) {
@@ -150,4 +160,32 @@ class ApiService {
     );
     return message ?? 'El servidor devolvió un error ($status).';
   }
+
+  void _logNetworkFailure(String method, Uri uri, Object error) {
+    if (!kDebugMode) return;
+    final webHint = kIsWeb && error is http.ClientException
+        ? ' Comprueba CORS si la app se ejecuta en navegador.'
+        : '';
+    debugPrint(
+      '[HTTP] $method ${_diagnosticUri(uri)} falló: '
+      '${error.runtimeType}: $error.$webHint',
+    );
+  }
+
+  void _logHttpFailure(String method, Uri uri, http.Response response) {
+    if (!kDebugMode) return;
+    final message = _messageFrom(response.body, response.statusCode);
+    debugPrint(
+      '[HTTP] $method ${_diagnosticUri(uri)} respondió '
+      '${response.statusCode}: $message',
+    );
+  }
+
+  /// Quita la query del diagnóstico porque puede contener datos sensibles.
+  static Uri _diagnosticUri(Uri uri) => Uri(
+    scheme: uri.scheme,
+    host: uri.host,
+    port: uri.port,
+    path: uri.path,
+  );
 }

@@ -4,6 +4,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/pad_playback_mode.dart';
+import '../services/imported_audio_memory_store.dart';
 
 class AudioEngine {
   static const int _minVoicesPerSample = 2;
@@ -24,6 +25,19 @@ class AudioEngine {
 
   bool get isReady => _pools.isNotEmpty || _voices.isNotEmpty;
 
+  Source sourceFor(String file) {
+    if (file.startsWith('sounds/')) return AssetSource(file);
+
+    final bytes = ImportedAudioMemoryStore.read(file);
+    if (bytes != null) return BytesSource(bytes, mimeType: 'audio/wav');
+    if (ImportedAudioMemoryStore.isMemoryPath(file)) {
+      throw StateError(
+        'El audio importado ya no está disponible en esta sesión.',
+      );
+    }
+    return DeviceFileSource(file);
+  }
+
   Future<void> preload(Iterable<String> files) async {
     await Future.wait(files.toSet().map(_load));
   }
@@ -40,7 +54,7 @@ class AudioEngine {
                 maxPlayers: _maxVoicesPerSample,
               )
             : await AudioPool.create(
-                source: DeviceFileSource(file),
+                source: sourceFor(file),
                 minPlayers: _minVoicesPerSample,
                 maxPlayers: _maxVoicesPerSample,
               );
@@ -163,10 +177,7 @@ class AudioEngine {
       await player.setReleaseMode(loop ? ReleaseMode.loop : ReleaseMode.stop);
       await player.setVolume(volume.clamp(0.0, 1.0).toDouble());
 
-      final source = file.startsWith('sounds/')
-          ? AssetSource(file)
-          : DeviceFileSource(file);
-      await player.play(source);
+      await player.play(sourceFor(file));
       await player.setPlaybackRate(pitch.clamp(0.5, 2.0).toDouble());
       if (startMs > 0) await player.seek(Duration(milliseconds: startMs));
 

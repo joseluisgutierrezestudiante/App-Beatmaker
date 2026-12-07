@@ -1,10 +1,47 @@
-# Guia de exposicion — MONOLITO BEATS
+# Guía de exposición — MONOLITO BEATS
 
-## 1. Presentacion breve
+## Guion oral sugerido (4–6 minutos)
+
+### Inicio
+
+> Buenos días. Presento MONOLITO BEATS, una aplicación móvil para crear y editar ritmos. La desarrollé con Flutter y Dart como proyecto del módulo de Desarrollo de Aplicaciones Móviles. La idea es reunir en una sola herramienta pads de sonido, secuenciador, mezcla y edición de muestras.
+
+### Necesidad y propuesta
+
+> Producir una base rítmica suele requerir varias herramientas separadas. MONOLITO BEATS reúne las funciones principales en una interfaz organizada en cinco secciones: PADS, MIXER, EDITOR, LOOP y MORE. El usuario puede crear un ritmo, ajustar sus sonidos y guardar su trabajo desde la aplicación.
+
+### Diseño y usabilidad
+
+> Organicé la interfaz alrededor del flujo de trabajo musical. Los pads permiten disparar sonidos rápidamente; el mixer agrupa los controles de volumen, mute y solo; y el editor permite seleccionar una parte de una muestra. Las secciones están separadas para que cada tarea tenga controles claros.
+
+### Funcionalidad y utilidad
+
+> La aplicación reproduce muestras, permite crear patrones por pasos, controlar el tempo y editar rangos WAV sin sobrescribir el archivo original. También incluye persistencia local, autenticación de demostración, estado de conectividad y una cola para cambios que se intentan sincronizar cuando hay conexión.
+
+### Factor diferenciador
+
+> El valor diferencial es combinar un flujo de creación tipo MPC con edición WAV no destructiva, bancos de pads y herramientas para trabajar con conectividad intermitente. No es solamente una pantalla de pads: integra audio, persistencia, autenticación y servicios.
+
+### Cierre
+
+> Para desarrollar el proyecto apliqué componentes reutilizables, separación por responsabilidades y pruebas automatizadas. Como siguiente etapa, convertiría el backend de práctica en un servicio de producción con base de datos, contraseñas con hash dedicado y despliegue HTTPS. Gracias.
+
+## Criterios de evaluación
+
+| Criterio | Qué mostrar o explicar |
+|---|---|
+| Diseño | Interfaz del estudio y organización visual de las cinco secciones. |
+| Usabilidad | Qué tan rápido se dispara un pad, se cambia de vista y se ajusta un patrón. |
+| Funcionalidad | Reproducción, secuenciador, mixer, recorte WAV, guardado y login. |
+| Utilidad | Cómo ayuda a crear y modificar una base rítmica en un dispositivo móvil. |
+| Factor diferente | Edición no destructiva, bancos de pads y combinación de herramientas musicales. |
+| Presentación | Seguir el recorrido preparado, explicar decisiones y reconocer límites con claridad. |
+
+## Presentación breve
 
 MONOLITO BEATS es una aplicación móvil de creación musical desarrollada con Flutter y Dart. Permite reproducir pads, mezclar canales, editar muestras WAV, crear patrones por pasos, grabar audio y trabajar con una arquitectura que incluye autenticación, persistencia local y conectividad.
 
-## 2. Objetivo del proyecto
+## Objetivo del proyecto
 
 El objetivo fue aplicar los fundamentos del módulo de Desarrollo de Aplicaciones Móviles en un proyecto completo:
 
@@ -17,7 +54,7 @@ El objetivo fue aplicar los fundamentos del módulo de Desarrollo de Aplicacione
 - Audio, grabación y generación de archivos WAV.
 - Pruebas automatizadas y calidad de código.
 
-## 3. Tecnologias utilizadas
+## Tecnologías utilizadas
 
 - Flutter y Dart.
 - API REST mediante el paquete `http`.
@@ -29,7 +66,7 @@ El objetivo fue aplicar los fundamentos del módulo de Desarrollo de Aplicacione
 - `audioplayers` y plugins de grabación.
 - Backend de práctica desarrollado con Dart.
 
-## 4. Preparacion de la demostracion
+## Preparación de la demostración
 
 1. Ejecutar el backend:
 
@@ -52,7 +89,24 @@ Correo: demo@correo.com
 Contraseña: 123456
 ```
 
-## 5. Ruta recomendada de demostracion
+### URL de la API
+
+La aplicación lee la base URL desde `API_BASE_URL`. Si no se especifica, el valor predeterminado es:
+
+- Emulador Android: `http://10.0.2.2:8080`
+- Escritorio y otras plataformas: `http://localhost:8080`
+
+Ejemplo para Android:
+
+```powershell
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080
+```
+
+En Windows, `localhost` apunta al mismo equipo. En un teléfono físico, usa la IP local del computador y asegúrate de que ambos estén en la misma red.
+
+Si una petición falla, durante debug la consola muestra el método y la URL, el tipo de error (por ejemplo, `SocketException` o timeout) o el estado HTTP recibido. En web, un error de `XMLHttpRequest` puede indicar un bloqueo CORS. No se registran el token ni el cuerpo de la petición.
+
+## Ruta recomendada de demostración
 
 ### Apertura
 
@@ -86,7 +140,17 @@ Mostrar el estado del servidor, la conectividad y las opciones de recordatorio. 
 
 Cerrar sesión y explicar que el estudio se desmonta y libera sus recursos. Si el token expira o el servidor devuelve `401`, la sesión también se cierra.
 
-## 6. Arquitectura explicada
+## Lista rápida antes de exponer
+
+- [ ] Abrir la app y comprobar que la pantalla inicial carga.
+- [ ] Iniciar el backend y verificar que responde en `/health`.
+- [ ] Probar el login con las credenciales de demostración.
+- [ ] Tener al menos un pad y una muestra listos para mostrar.
+- [ ] Probar audio, navegación y volumen en el dispositivo de presentación.
+- [ ] Mantener cargado el dispositivo y cerrar aplicaciones que puedan reproducir sonido.
+- [ ] Si falla la red, explicar el modo local de debug y mostrar el mensaje de diagnóstico; no presentar el backend de práctica como un servicio de producción.
+
+## Arquitectura explicada
 
 `lib/main.dart` construye las dependencias manualmente y monta `AuthGate`. La aplicación usa `ChangeNotifier` y `AnimatedBuilder`, sin depender de un paquete externo de gestión de estado.
 
@@ -101,7 +165,7 @@ Las responsabilidades se dividen en:
 - `lib/storage/`: preferencias y SQLite.
 - `lib/ui/`: pantallas, vistas y widgets.
 
-## 7. Calidad del proyecto
+## Calidad del proyecto
 
 El proyecto cuenta con pruebas unitarias y de widgets. Antes de entregar se deben ejecutar:
 
@@ -113,7 +177,7 @@ flutter test
 
 El análisis debe finalizar sin advertencias ni errores. Las pruebas cubren autenticación, API, secuenciador, persistencia, mezcla, WAV y interfaz.
 
-## 8. Posibles preguntas
+## Posibles preguntas
 
 **¿Por qué no usó Provider o Riverpod?**
 

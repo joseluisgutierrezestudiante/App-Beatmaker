@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'imported_audio_memory_store.dart';
 import '../storage/session_namespace.dart';
 
 class RecordedSample {
@@ -36,14 +38,21 @@ class RecordingsStore {
   RecordingsStore({
     Future<Directory> Function()? directoryProvider,
     String? namespace,
+    bool? isWeb,
   }) : _directoryProvider =
            directoryProvider ?? getApplicationDocumentsDirectory,
-       _namespace = safeSessionNamespace(namespace);
+       _namespace = safeSessionNamespace(namespace),
+       _isWeb = isWeb ?? kIsWeb;
 
   static const String folderName = 'recordings';
+  static final Map<String, Map<String, RecordedSample>> _webSamples = {};
 
   final Future<Directory> Function() _directoryProvider;
   final String? _namespace;
+  final bool _isWeb;
+
+  Map<String, RecordedSample> get _sessionWebSamples =>
+      _webSamples.putIfAbsent(_namespace ?? 'default', () => {});
 
   Future<Directory> _folder() async {
     final documents = await _directoryProvider();
@@ -95,6 +104,21 @@ class RecordingsStore {
     return '${temp.path}${Platform.pathSeparator}beatmaker-$stamp.wav';
   }
 
+  Future<RecordedSample> saveBytes(Uint8List wavBytes) async {
+    if (wavBytes.isEmpty) {
+      throw const FormatException('La grabación no contiene audio.');
+    }
+    final path = ImportedAudioMemoryStore.save(wavBytes);
+    final sample = RecordedSample(
+      path: path,
+      name: 'grabacion-${DateTime.now().millisecondsSinceEpoch}.wav',
+      recordedAt: DateTime.now(),
+      sizeBytes: wavBytes.length,
+    );
+    _sessionWebSamples[path] = sample;
+    return sample;
+  }
+
   Future<RecordedSample> saveTemporary(String temporaryPath) async {
     final source = File(temporaryPath);
     if (!await source.exists()) {
@@ -121,6 +145,12 @@ class RecordingsStore {
   }
 
   Future<List<RecordedSample>> list() async {
+    if (_isWeb) {
+      final samples = _sessionWebSamples.values.toList()
+        ..sort((a, b) => b.recordedAt.compareTo(a.recordedAt));
+      return samples;
+    }
+
     final folder = await _folder();
     final samples = <RecordedSample>[];
 
@@ -147,6 +177,12 @@ class RecordingsStore {
   }
 
   Future<void> delete(RecordedSample sample) async {
+    if (ImportedAudioMemoryStore.isMemoryPath(sample.path)) {
+      _sessionWebSamples.remove(sample.path);
+      ImportedAudioMemoryStore.delete(sample.path);
+      return;
+    }
+
     final file = File(sample.path);
     if (await file.exists()) {
       await file.delete();

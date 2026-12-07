@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
 import '../services/audio_recorder_service.dart';
+import '../services/imported_audio_memory_store.dart';
 import '../services/recordings_store.dart';
 
 enum RecordingStatus { idle, recording, saving }
@@ -27,6 +29,10 @@ class RecordingController extends ChangeNotifier {
   late final StreamSubscription<void> _completeSubscription;
 
   Timer? _ticker;
+  StreamSubscription<Uint8List>? _recordingSubscription;
+  Completer<void>? _recordingStreamDone;
+  BytesBuilder? _recordedPcm;
+  Object? _recordingStreamError;
   DateTime? _startedAt;
   String? _temporaryPath;
   String? _playingPath;
@@ -47,16 +53,10 @@ class RecordingController extends ChangeNotifier {
   bool get isRecording => _status == RecordingStatus.recording;
   bool get isSaving => _status == RecordingStatus.saving;
   String? get playingPath => _playingPath;
-  bool get isAvailable => !kIsWeb;
+  bool get isAvailable => true;
+  bool get isTemporaryInBrowser => kIsWeb;
 
   Future<void> load() async {
-    if (!isAvailable) {
-      _samples = const [];
-      _loading = false;
-      _notify();
-      return;
-    }
-
     _loading = true;
     _notify();
     await _refreshSamples();
@@ -65,13 +65,6 @@ class RecordingController extends ChangeNotifier {
   }
 
   Future<bool> startRecording() async {
-    if (!isAvailable) {
-      _setMessage(
-        'La grabación de muestras no está disponible en el navegador.',
-        isError: true,
-      );
-      return false;
-    }
     if (_status != RecordingStatus.idle) return false;
 
     _setMessage(null);
@@ -85,10 +78,24 @@ class RecordingController extends ChangeNotifier {
       }
 
       await _stopPlayback();
-      final path = await _store.newTemporaryPath();
-      await _recorder.start(path);
-
-      _temporaryPath = path;
+      if (kIsWeb) {
+        _recordedPcm = BytesBuilder(copy: false);
+        _recordingStreamDone = Completer<void>();
+        _recordingStreamError = null;
+        final stream = await _recorder.startStream();
+        _recordingSubscription = stream.listen(
+          (chunk) => _recordedPcm?.add(chunk),
+          onDone: _finishRecordingStream,
+          onError: (Object error, StackTrace stackTrace) {
+            _recordingStreamError = error;
+            _finishRecordingStream();
+          },
+        );
+      } else {
+        final path = await _store.newTemporaryPath();
+        await _recorder.start(path);
+        _temporaryPath = path;
+      }
       _startedAt = DateTime.now();
       _elapsed = Duration.zero;
       _status = RecordingStatus.recording;
@@ -105,10 +112,19 @@ class RecordingController extends ChangeNotifier {
       return true;
     } catch (error) {
       debugPrint('No se pudo iniciar la grabación: $error');
+      await _recordingSubscription?.cancel();
+      _recordingSubscription = null;
+      _recordingStreamDone = null;
+      _recordedPcm = null;
       _status = RecordingStatus.idle;
-      _setMessage('No se pudo iniciar la grabación.', isError: true);
+      _setMessage('No se pudo iniciar la grabación: $error', isError: true);
       return false;
     }
+  }
+
+  void _finishRecordingStream() {
+    final done = _recordingStreamDone;
+    if (done != null && !done.isCompleted) done.complete();
   }
 
   Future<void> stopAndSave() async {
@@ -120,17 +136,43 @@ class RecordingController extends ChangeNotifier {
 
     try {
       final recordedPath = await _recorder.stop();
-      final temporaryPath = recordedPath ?? _temporaryPath;
-      _temporaryPath = null;
+      if (kIsWeb) {
+        await _recordingStreamDone?.future;
+        await _recordingSubscription?.cancel();
+        _recordingSubscription = null;
+        _recordingStreamDone = null;
 
-      if (temporaryPath == null) {
-        _setMessage('No se pudo guardar la grabación.', isError: true);
-      } else {
-        final sample = await _store.saveTemporary(temporaryPath);
+        final streamError = _recordingStreamError;
+        _recordingStreamError = null;
+        if (streamError != null) throw StateError('$streamError');
+
+        final pcm = _recordedPcm?.takeBytes() ?? Uint8List(0);
+        _recordedPcm = null;
+        if (pcm.isEmpty) {
+          throw const FormatException('No se recibieron datos del micrófono.');
+        }
+        final wav = AudioRecorderService.pcm16ToWav(pcm);
+        final sample = await _store.saveBytes(wav);
         await _refreshSamples();
+        final sessionNote = isTemporaryInBrowser
+            ? ' (solo durante esta sesión del navegador)'
+            : '';
         _setMessage(
-          'Grabación guardada: ${sample.label} (${sample.sizeLabel}).',
+          'Grabación guardada: ${sample.label} (${sample.sizeLabel})$sessionNote.',
         );
+      } else {
+        final temporaryPath = recordedPath ?? _temporaryPath;
+        _temporaryPath = null;
+
+        if (temporaryPath == null) {
+          _setMessage('No se pudo guardar la grabación.', isError: true);
+        } else {
+          final sample = await _store.saveTemporary(temporaryPath);
+          await _refreshSamples();
+          _setMessage(
+            'Grabación guardada: ${sample.label} (${sample.sizeLabel}).',
+          );
+        }
       }
     } catch (error) {
       debugPrint('No se pudo guardar la grabación: $error');
@@ -153,7 +195,12 @@ class RecordingController extends ChangeNotifier {
       await _stopPlayback();
       _playingPath = sample.path;
       _setMessage(null);
-      await _player.play(DeviceFileSource(sample.path));
+      final bytes = ImportedAudioMemoryStore.read(sample.path);
+      await _player.play(
+        bytes == null
+            ? DeviceFileSource(sample.path)
+            : BytesSource(bytes, mimeType: 'audio/wav'),
+      );
       _notify();
     } catch (error) {
       debugPrint('No se pudo reproducir la grabación: $error');
@@ -237,6 +284,10 @@ class RecordingController extends ChangeNotifier {
   Future<void> _discard(String? temporaryPath) async {
     try {
       await _recorder.stop();
+      await _recordingSubscription?.cancel();
+      _recordingSubscription = null;
+      _recordingStreamDone = null;
+      _recordedPcm = null;
       if (temporaryPath != null) {
         final file = File(temporaryPath);
         if (await file.exists()) {

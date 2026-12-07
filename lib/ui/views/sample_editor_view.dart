@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -52,7 +51,9 @@ class _SampleEditorViewState extends State<SampleEditorView> {
   }
 
   void _onControllerChanged() {
-    final path = widget.controller.sampleFor(widget.controller.selectedPad).path;
+    final path = widget.controller
+        .sampleFor(widget.controller.selectedPad)
+        .path;
     if (path != _durationPath) _loadDuration();
   }
 
@@ -69,7 +70,10 @@ class _SampleEditorViewState extends State<SampleEditorView> {
 
     try {
       final bytes = await WavSlicer.readPath(path);
-      final duration = WavSlicer.slice(bytes, startMs: 0).duration.inMilliseconds;
+      final duration = WavSlicer.slice(
+        bytes,
+        startMs: 0,
+      ).duration.inMilliseconds;
       final waveform = _waveformFromWav(bytes);
       if (!mounted || _durationPath != path) return;
       setState(() {
@@ -90,15 +94,17 @@ class _SampleEditorViewState extends State<SampleEditorView> {
         type: FileType.custom,
         allowedExtensions: ImportedAudioService.supportedExtensions,
       );
-      final path = picked?.path;
       if (picked == null || !mounted) return;
-      if (path == null) {
+      setState(() => _busy = true);
+      final path = picked.path;
+      final sourceBytes = kIsWeb ? await picked.readAsBytes() : null;
+      if (!kIsWeb && path == null) {
         _showMessage('No se pudo leer el archivo seleccionado.');
         return;
       }
-      setState(() => _busy = true);
       final audio = await ImportedAudioService.importFile(
-        sourcePath: path,
+        sourcePath: kIsWeb ? null : path,
+        sourceBytes: sourceBytes,
         originalName: picked.name,
         keepOriginal: false,
         namespace: widget.controller.namespace,
@@ -108,12 +114,17 @@ class _SampleEditorViewState extends State<SampleEditorView> {
         path: audio.wavPath,
         name: audio.name,
       );
-      if (mounted) _showMessage('${audio.name} asignado a ${pad.label}.');
+      if (mounted) {
+        final sessionNote = kIsWeb
+            ? ' Estará disponible hasta recargar la página.'
+            : '';
+        _showMessage('${audio.name} asignado a ${pad.label}.$sessionNote');
+      }
     } on ImportedAudioException catch (error) {
       if (mounted) _showMessage(error.message);
     } catch (error) {
       debugPrint('No se pudo importar la muestra: $error');
-      if (mounted) _showMessage('No se pudo importar la muestra.');
+      if (mounted) _showMessage('No se pudo importar la muestra: $error');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -134,7 +145,8 @@ class _SampleEditorViewState extends State<SampleEditorView> {
             XFile.fromData(
               crop.bytes,
               mimeType: 'audio/wav',
-              name: '${sample.name.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}-crop.wav',
+              name:
+                  '${sample.name.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}-crop.wav',
             ),
           ],
           subject: 'Recorte WAV · ${sample.name}',
@@ -148,7 +160,8 @@ class _SampleEditorViewState extends State<SampleEditorView> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   String _formatMs(int value) => '${(value / 1000).toStringAsFixed(2)} s';
@@ -196,10 +209,12 @@ class _SampleEditorViewState extends State<SampleEditorView> {
       var peak = 0;
       for (var frame = first; frame < last; frame++) {
         for (var channel = 0; channel < channelCount; channel++) {
-          final value = view.getInt16(
-            dataStart + frame * frameBytes + channel * 2,
-            Endian.little,
-          ).abs();
+          final value = view
+              .getInt16(
+                dataStart + frame * frameBytes + channel * 2,
+                Endian.little,
+              )
+              .abs();
           if (value > peak) peak = value;
         }
       }
@@ -299,7 +314,8 @@ class _SampleEditorViewState extends State<SampleEditorView> {
                         min: 0.5,
                         max: 2,
                         divisions: 30,
-                        onChanged: (value) => controller.setPadPitch(pad, value),
+                        onChanged: (value) =>
+                            controller.setPadPitch(pad, value),
                       ),
                     ),
                     Text(
@@ -452,7 +468,8 @@ class _WaveformPainter extends CustomPainter {
           ? 0.18 + ((index * 37 + 13) % 70) / 100
           : waveform[index];
       final half = amplitude * size.height * 0.38;
-      final inside = duration > 0 &&
+      final inside =
+          duration > 0 &&
           x / size.width >= start / duration &&
           x / size.width <= end / duration;
       canvas.drawLine(

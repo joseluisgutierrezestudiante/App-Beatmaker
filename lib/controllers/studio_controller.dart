@@ -12,6 +12,7 @@ import '../models/pad_sample.dart';
 import '../models/pattern_set.dart';
 import '../sequencer/sequencer_engine.dart';
 import '../services/imported_audio_service.dart';
+import '../services/imported_audio_memory_store.dart';
 import '../services/imported_audio_store.dart';
 import '../services/mixer.dart';
 import '../storage/console_store.dart';
@@ -326,7 +327,12 @@ class StudioController extends ChangeNotifier {
       for (final entry in pads.entries) {
         if (entry.key is! String) continue;
         try {
-          _padSamples[entry.key] = PadSample.fromJson(entry.value);
+          final sample = PadSample.fromJson(entry.value);
+          if (ImportedAudioMemoryStore.isMemoryPath(sample.path) &&
+              !ImportedAudioMemoryStore.exists(sample.path)) {
+            continue;
+          }
+          _padSamples[entry.key] = sample;
         } on FormatException {
           continue;
         }
@@ -605,7 +611,7 @@ class StudioController extends ChangeNotifier {
       created = player;
       await player.setReleaseMode(ReleaseMode.loop);
       await player.setVolume(_loopVolume);
-      await player.setSource(DeviceFileSource(audio.playbackPath));
+      await player.setSource(_audioEngine.sourceFor(audio.playbackPath));
       if (_disposed) {
         await player.dispose();
         return null;
